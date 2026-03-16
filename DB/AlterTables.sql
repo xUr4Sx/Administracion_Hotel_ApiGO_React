@@ -27,6 +27,7 @@ ADD UNIQUE KEY uk_pagos_idem (idempotency_key);
 -- =====================================================
 ALTER TABLE Reservas
 ADD COLUMN version INT NOT NULL DEFAULT 1,
+ADD COLUMN cargos_extra DECIMAL(10,2) DEFAULT 0.00,
 ADD COLUMN updated_at TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP;
 
 ALTER TABLE Clientes

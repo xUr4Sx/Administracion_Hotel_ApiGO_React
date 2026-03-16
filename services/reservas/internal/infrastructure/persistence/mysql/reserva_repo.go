@@ -27,12 +27,12 @@ func (r *ReservaRepo) Create(ctx context.Context, res *model.Reserva) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 
-	const q = `INSERT INTO Reservas (id_cliente, id_habitacion, id_estado, fecha_inicio, fecha_fin, total, idempotency_key, version)
-	            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	const q = `INSERT INTO Reservas (id_cliente, id_habitacion, id_estado, fecha_inicio, fecha_fin, total, cargos_extra, idempotency_key, version)
+	            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	result, err := r.db.ExecContext(ctx, q,
 		res.IDCliente, res.IDHabitacion, res.IDEstado,
-		res.FechaInicio, res.FechaFin, res.Total,
+		res.FechaInicio, res.FechaFin, res.Total, res.CargosExtra,
 		res.IdempotencyKey, res.Version,
 	)
 	if err != nil {
@@ -60,7 +60,7 @@ func (r *ReservaRepo) GetByID(ctx context.Context, id int) (*model.Reserva, erro
 	defer cancel()
 
 	const q = `SELECT r.id_reserva, r.id_cliente, r.id_habitacion, r.id_estado, e.nombre,
-	                   r.fecha_inicio, r.fecha_fin, r.total, r.idempotency_key,
+	                   r.fecha_inicio, r.fecha_fin, r.total, r.cargos_extra, r.idempotency_key,
 	                   r.version, r.created_at, r.updated_at
 	            FROM Reservas r
 	            JOIN Estados_Reserva e ON r.id_estado = e.id_estado
@@ -75,11 +75,11 @@ func (r *ReservaRepo) Update(ctx context.Context, res *model.Reserva) error {
 	defer cancel()
 
 	const q = `UPDATE Reservas
-	            SET id_estado = ?, fecha_inicio = ?, fecha_fin = ?, total = ?, version = version + 1
+	            SET id_estado = ?, fecha_inicio = ?, fecha_fin = ?, total = ?, cargos_extra = ?, version = version + 1
 	            WHERE id_reserva = ? AND version = ?`
 
 	result, err := r.db.ExecContext(ctx, q,
-		res.IDEstado, res.FechaInicio, res.FechaFin, res.Total,
+		res.IDEstado, res.FechaInicio, res.FechaFin, res.Total, res.CargosExtra,
 		res.ID, res.Version,
 	)
 	if err != nil {
@@ -136,13 +136,81 @@ func (r *ReservaRepo) GetByIdempotencyKey(ctx context.Context, key string) (*mod
 	defer cancel()
 
 	const q = `SELECT r.id_reserva, r.id_cliente, r.id_habitacion, r.id_estado, e.nombre,
-	                   r.fecha_inicio, r.fecha_fin, r.total, r.idempotency_key,
+	                   r.fecha_inicio, r.fecha_fin, r.total, r.cargos_extra, r.idempotency_key,
 	                   r.version, r.created_at, r.updated_at
 	            FROM Reservas r
 	            JOIN Estados_Reserva e ON r.id_estado = e.id_estado
 	            WHERE r.idempotency_key = ?`
 
 	return r.scanOne(r.db.QueryRowContext(ctx, q, key))
+}
+
+// List obtiene todas las reservas ordenadas por ID descendente (las más recientes primero).
+func (r *ReservaRepo) List(ctx context.Context) ([]*model.Reserva, error) {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	const q = `SELECT r.id_reserva, r.id_cliente, r.id_habitacion, r.id_estado, e.nombre,
+	                   r.fecha_inicio, r.fecha_fin, r.total, r.cargos_extra, r.idempotency_key,
+	                   r.version, r.created_at, r.updated_at
+	            FROM Reservas r
+	            JOIN Estados_Reserva e ON r.id_estado = e.id_estado
+	            ORDER BY r.id_reserva DESC`
+
+	rows, err := r.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []*model.Reserva
+	for rows.Next() {
+		var (
+			id             int
+			idCliente      int
+			idHabitacion   int
+			idEstado       int
+			nombreEstado   string
+			fechaInicio    time.Time
+			fechaFin       time.Time
+			total          *float64
+			cargosExtra    *float64
+			idempotencyKey *string
+			version        int
+			createdAt      time.Time
+			updatedAt      *time.Time
+		)
+
+		if err := rows.Scan(
+			&id, &idCliente, &idHabitacion, &idEstado, &nombreEstado,
+			&fechaInicio, &fechaFin, &total, &cargosExtra, &idempotencyKey,
+			&version, &createdAt, &updatedAt,
+		); err != nil {
+			return nil, err
+		}
+
+		result = append(result, &model.Reserva{
+			ID:             id,
+			IDCliente:      idCliente,
+			IDHabitacion:   idHabitacion,
+			IDEstado:       idEstado,
+			NombreEstado:   nombreEstado,
+			FechaInicio:    fechaInicio,
+			FechaFin:       fechaFin,
+			Total:          total,
+			CargosExtra:    cargosExtra,
+			IdempotencyKey: idempotencyKey,
+			Version:        version,
+			CreatedAt:      createdAt,
+			UpdatedAt:      updatedAt,
+		})
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +227,7 @@ func (r *ReservaRepo) scanOne(row *sql.Row) (*model.Reserva, error) {
 		fechaInicio    time.Time
 		fechaFin       time.Time
 		total          *float64
+		cargosExtra    *float64
 		idempotencyKey *string
 		version        int
 		createdAt      time.Time
@@ -167,7 +236,7 @@ func (r *ReservaRepo) scanOne(row *sql.Row) (*model.Reserva, error) {
 
 	if err := row.Scan(
 		&id, &idCliente, &idHabitacion, &idEstado, &nombreEstado,
-		&fechaInicio, &fechaFin, &total, &idempotencyKey,
+		&fechaInicio, &fechaFin, &total, &cargosExtra, &idempotencyKey,
 		&version, &createdAt, &updatedAt,
 	); err != nil {
 		if err == sql.ErrNoRows {
@@ -185,6 +254,7 @@ func (r *ReservaRepo) scanOne(row *sql.Row) (*model.Reserva, error) {
 		FechaInicio:    fechaInicio,
 		FechaFin:       fechaFin,
 		Total:          total,
+		CargosExtra:    cargosExtra,
 		IdempotencyKey: idempotencyKey,
 		Version:        version,
 		CreatedAt:      createdAt,

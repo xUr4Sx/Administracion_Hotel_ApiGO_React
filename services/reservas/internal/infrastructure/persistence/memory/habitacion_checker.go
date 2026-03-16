@@ -26,3 +26,11 @@ func (c *HabitacionChecker) GetEstadoHabitacion(_ context.Context, id int) (stri
 	}
 	return "disponible", nil
 }
+
+// SetEstadoHabitacion simula el update del estado.
+func (c *HabitacionChecker) SetEstadoHabitacion(_ context.Context, id int, estado string) error {
+	if id < 1 || id > 9 {
+		return fmt.Errorf("habitacion %d no encontrada", id)
+	}
+	return nil
+}

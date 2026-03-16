@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"time"
 )
 
@@ -73,6 +74,7 @@ type Reserva struct {
 	FechaInicio    time.Time
 	FechaFin       time.Time
 	Total          *float64
+	CargosExtra    *float64 // Nuevo
 	IdempotencyKey *string
 	Version        int
 	CreatedAt      time.Time
@@ -107,6 +109,19 @@ func (r *Reserva) Cancelar(idEstadoCancelada int) error {
 	return nil
 }
 
+// Completar cambia el estado de la reserva a completada. Retorna error si
+// el estado actual no lo permite.
+func (r *Reserva) Completar(idEstadoCompletada int) error {
+	if r.NombreEstado == EstadoCancelada || r.NombreEstado == EstadoCompletada {
+		return ErrEstadoNoPermiteCambio
+	}
+	r.IDEstado = idEstadoCompletada
+	r.NombreEstado = EstadoCompletada
+	now := time.Now()
+	r.UpdatedAt = &now
+	return nil
+}
+
 // Reprogramar cambia las fechas de la reserva. Verifica que el estado lo
 // permita y que las nuevas fechas sean validas.
 func (r *Reserva) Reprogramar(inicio, fin time.Time) error {
@@ -126,5 +141,32 @@ func (r *Reserva) Reprogramar(inicio, fin time.Time) error {
 	r.FechaFin = fechas.Fin
 	now := time.Now()
 	r.UpdatedAt = &now
+	r.Version++
+	return nil
+}
+
+// AgregarCargoExtra allowed when reserva is active
+func (r *Reserva) AgregarCargoExtra(monto float64) error {
+	if monto <= 0 {
+		return errors.New("el monto del cargo extra debe ser mayor a 0")
+	}
+	if !r.PuedeSerReprogramada() { // Same logic: must not be completada/cancelada
+		return errors.New("no se pueden agregar cargos extra a una reserva inactiva")
+	}
+	
+	nuevoCargo := monto
+	if r.CargosExtra != nil {
+		nuevoCargo += *r.CargosExtra
+	}
+	nuevoTotal := monto
+	if r.Total != nil {
+		nuevoTotal += *r.Total
+	}
+	
+	r.CargosExtra = &nuevoCargo
+	r.Total = &nuevoTotal
+	now := time.Now()
+	r.UpdatedAt = &now
+	r.Version++
 	return nil
 }

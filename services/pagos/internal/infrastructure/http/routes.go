@@ -34,6 +34,7 @@ func NewRouter(handler *Handler, jwtSecret string) *chi.Mux {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireRole("recepcion", "admin"))
 
+			r.Get("/pagos", handler.ListPagos)
 			r.Get("/pagos/{id}", handler.GetPago)
 		})
 	})

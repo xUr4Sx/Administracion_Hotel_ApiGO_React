@@ -163,6 +163,30 @@ func (r *ReservaRepo) GetByIdempotencyKey(_ context.Context, key string) (*model
 	return nil, model.ErrReservaNotFound
 }
 
+// List obtiene todas las reservas ordenadas por ID.
+func (r *ReservaRepo) List(_ context.Context) ([]*model.Reserva, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var result []*model.Reserva
+	for _, res := range r.data {
+		result = append(result, copyReserva(res))
+	}
+
+	// Como es un mapa, debemos ordenarlo manualmente para consistencia.
+	// Usamos un simple bubble sort o similar, pero mejor importemos sort
+	// para ordenarlas por ID descendente como en mysql.
+	for i := 0; i < len(result)-1; i++ {
+		for j := 0; j < len(result)-i-1; j++ {
+			if result[j].ID < result[j+1].ID {
+				result[j], result[j+1] = result[j+1], result[j]
+			}
+		}
+	}
+
+	return result, nil
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

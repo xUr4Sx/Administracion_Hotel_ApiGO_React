@@ -38,3 +38,23 @@ func (c *HabitacionChecker) GetEstadoHabitacion(ctx context.Context, id int) (st
 
 	return estado, nil
 }
+
+// SetEstadoHabitacion actualiza el estado de la habitacion en BD.
+func (c *HabitacionChecker) SetEstadoHabitacion(ctx context.Context, id int, estado string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	const q = `UPDATE Habitaciones SET estado = ? WHERE id_habitacion = ?`
+	result, err := c.db.ExecContext(ctx, q, estado, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return fmt.Errorf("habitacion %d no encontrada", id)
+	}
+	return nil
+}

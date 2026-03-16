@@ -61,6 +61,29 @@ func (h *Handler) GetReserva(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// ListReservas maneja GET /api/reservas.
+func (h *Handler) ListReservas(w http.ResponseWriter, r *http.Request) {
+	resp, err := h.app.ListReservas(r.Context())
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+	if resp == nil {
+		resp = make([]*application.ReservaResponse, 0) // Para devolver [] en lugar de null
+	}
+
+	// Mantenemos formato envolved { value: [...], Count: X } como en Clientes si es necesario, 
+	// o devolvemos directo. El frontend se adaptará a este JSON.
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"value": resp,
+		"Count": len(resp),
+	}); err != nil {
+		handleError(w, err)
+	}
+}
+
 // PatchReserva maneja PATCH /api/reservas/{id}.
 // Body: {"accion":"cancelar","version":N} o {"fecha_inicio":"...","fecha_fin":"...","version":N}
 func (h *Handler) PatchReserva(w http.ResponseWriter, r *http.Request) {
@@ -86,10 +109,14 @@ func (h *Handler) PatchReserva(w http.ResponseWriter, r *http.Request) {
 
 	if cmd.Accion == "cancelar" {
 		resp, err = h.app.CancelarReserva(r.Context(), id, cmd.Version)
+	} else if cmd.Accion == "completar" {
+		resp, err = h.app.CompletarReserva(r.Context(), id, cmd.Version)
+	} else if cmd.CargosExtra > 0 {
+		resp, err = h.app.AgregarCargoExtra(r.Context(), id, cmd.CargosExtra, cmd.Version)
 	} else if cmd.FechaInicio != "" && cmd.FechaFin != "" {
 		resp, err = h.app.ReprogramarReserva(r.Context(), id, cmd.FechaInicio, cmd.FechaFin, cmd.Version)
 	} else {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "debe indicar accion='cancelar' o fecha_inicio y fecha_fin para reprogramar"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "debe indicar accion, cargos_extra, o fechas para reprogramar"})
 		return
 	}
 

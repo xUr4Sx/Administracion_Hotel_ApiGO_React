@@ -99,8 +99,11 @@ func main() {
 	)
 
 	// -----------------------------------------------------------------------
-	// Server con graceful shutdown
+	// Server con graceful shutdown y Cron Worker
 	// -----------------------------------------------------------------------
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	go appSvc.RunWorker(workerCtx, 1*time.Minute)
+
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.Port),
 		Handler:      r,
@@ -127,6 +130,7 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	workerCancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
 		slog.Error("error al apagar servidor", "error", err)

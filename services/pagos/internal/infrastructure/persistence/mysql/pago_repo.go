@@ -105,3 +105,20 @@ func (repo *PagoRepo) GetByIdempotencyKey(ctx context.Context, key string) (*mod
 	}
 	return row.toDomain(), nil
 }
+
+// List obtiene todos los pagos ordenados por ID descendente.
+func (repo *PagoRepo) List(ctx context.Context) ([]*model.Pago, error) {
+	var rows []pagoRow
+	err := repo.db.SelectContext(ctx, &rows,
+		`SELECT id_pago, id_reserva, monto, fecha_pago, estado_pago, idempotency_key, created_at
+		FROM Pagos ORDER BY id_pago DESC`)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*model.Pago, len(rows))
+	for i, row := range rows {
+		result[i] = row.toDomain()
+	}
+	return result, nil
+}

@@ -32,7 +32,11 @@ func SetupRoutes(
 		r.With(requireRole("recepcion", "admin")).
 			Get("/estados", handler.ListEstados)
 
-		// GET: recepcion o admin.
+		// GET: recepcion o admin. Obtiene todas las reservas.
+		r.With(requireRole("recepcion", "admin")).
+			Get("/", handler.ListReservas)
+
+		// GET: recepcion o admin. Obtiene una reserva por ID.
 		r.With(requireRole("recepcion", "admin")).
 			Get("/{id}", handler.GetReserva)
 

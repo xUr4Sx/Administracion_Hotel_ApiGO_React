@@ -16,4 +16,7 @@ type PagoRepository interface {
 
 	// GetByIdempotencyKey busca un pago existente por su clave de idempotencia.
 	GetByIdempotencyKey(ctx context.Context, key string) (*model.Pago, error)
+
+	// List obtiene todos los pagos.
+	List(ctx context.Context) ([]*model.Pago, error)
 }

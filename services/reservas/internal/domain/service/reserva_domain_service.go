@@ -14,6 +14,9 @@ type HabitacionChecker interface {
 	// GetEstadoHabitacion retorna el estado de la habitacion (e.g. "disponible",
 	// "mantenimiento"). Retorna error si la habitacion no existe.
 	GetEstadoHabitacion(ctx context.Context, id int) (string, error)
+
+	// SetEstadoHabitacion actualiza el estado de la habitacion.
+	SetEstadoHabitacion(ctx context.Context, id int, estado string) error
 }
 
 // ReservaDomainService encapsula reglas de negocio que requieren acceso al
@@ -71,4 +74,9 @@ func (s *ReservaDomainService) ValidarHabitacionDisponible(ctx context.Context, 
 		return model.ErrHabitacionNoDisponible
 	}
 	return nil
+}
+
+// LiberarHabitacion abstrae el cambio de estado de una habitacion (ej. a mantenimiento o disponible).
+func (s *ReservaDomainService) LiberarHabitacion(ctx context.Context, id int, estado string) error {
+	return s.habitacionCheck.SetEstadoHabitacion(ctx, id, estado)
 }

@@ -110,3 +110,26 @@ func (r *PagoRepo) GetByIdempotencyKey(_ context.Context, key string) (*model.Pa
 	clone := *p
 	return &clone, nil
 }
+
+// List obtiene todos los pagos ordenados por ID descendente.
+func (r *PagoRepo) List(_ context.Context) ([]*model.Pago, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	var result []*model.Pago
+	for _, p := range r.pagos {
+		clone := *p
+		result = append(result, &clone)
+	}
+
+	// Bubble sort manual DESC por ID
+	for i := 0; i < len(result)-1; i++ {
+		for j := 0; j < len(result)-i-1; j++ {
+			if result[j].ID < result[j+1].ID {
+				result[j], result[j+1] = result[j+1], result[j]
+			}
+		}
+	}
+
+	return result, nil
+}

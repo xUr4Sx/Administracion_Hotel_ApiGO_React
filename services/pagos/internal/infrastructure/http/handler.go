@@ -60,6 +60,24 @@ func (h *Handler) GetPago(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
+// ListPagos maneja GET /api/pagos.
+func (h *Handler) ListPagos(w http.ResponseWriter, r *http.Request) {
+	result, err := h.app.ListPagos(r.Context())
+	if err != nil {
+		mapDomainError(w, err)
+		return
+	}
+
+	if result == nil {
+		result = make([]*application.PagoResponse, 0)
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"value": result,
+		"Count": len(result),
+	})
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

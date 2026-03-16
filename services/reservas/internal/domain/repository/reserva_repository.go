@@ -28,4 +28,7 @@ type ReservaRepository interface {
 	// GetByIdempotencyKey busca una reserva por su clave de idempotencia.
 	// Retorna model.ErrReservaNotFound si no existe.
 	GetByIdempotencyKey(ctx context.Context, key string) (*model.Reserva, error)
+
+	// List obtiene todas las reservas.
+	List(ctx context.Context) ([]*model.Reserva, error)
 }

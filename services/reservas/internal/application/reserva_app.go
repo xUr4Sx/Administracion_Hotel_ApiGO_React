@@ -24,10 +24,11 @@ type CreateReservaCommand struct {
 
 // PatchReservaCommand contiene la accion y datos para modificar una reserva.
 type PatchReservaCommand struct {
-	Accion     string `json:"accion,omitempty"`
-	FechaInicio string `json:"fecha_inicio,omitempty"`
-	FechaFin    string `json:"fecha_fin,omitempty"`
-	Version    int    `json:"version"`
+	Accion      string  `json:"accion,omitempty"`
+	FechaInicio string  `json:"fecha_inicio,omitempty"`
+	FechaFin    string  `json:"fecha_fin,omitempty"`
+	CargosExtra float64 `json:"cargos_extra,omitempty"` // For adding extra charges
+	Version     int     `json:"version"`
 }
 
 // ---------------------------------------------------------------------------
@@ -43,6 +44,7 @@ type ReservaResponse struct {
 	FechaInicio  string     `json:"fecha_inicio"`
 	FechaFin     string     `json:"fecha_fin"`
 	Total        *float64   `json:"total,omitempty"`
+	CargosExtra  *float64   `json:"cargos_extra,omitempty"`
 	Version      int        `json:"version"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    *time.Time `json:"updated_at,omitempty"`
@@ -65,6 +67,7 @@ func toResponse(r *model.Reserva) *ReservaResponse {
 		FechaInicio:  r.FechaInicio.Format(dateLayout),
 		FechaFin:     r.FechaFin.Format(dateLayout),
 		Total:        r.Total,
+		CargosExtra:  r.CargosExtra,
 		Version:      r.Version,
 		CreatedAt:    r.CreatedAt,
 		UpdatedAt:    r.UpdatedAt,
@@ -169,6 +172,21 @@ func (s *ReservaAppService) GetReserva(ctx context.Context, id int) (*ReservaRes
 	return toResponse(reserva), nil
 }
 
+// ListReservas obtiene todas las reservas.
+func (s *ReservaAppService) ListReservas(ctx context.Context) ([]*ReservaResponse, error) {
+	reservas, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []*ReservaResponse
+	for _, r := range reservas {
+		result = append(result, toResponse(r))
+	}
+
+	return result, nil
+}
+
 // CancelarReserva cancela una reserva existente con optimistic locking.
 func (s *ReservaAppService) CancelarReserva(ctx context.Context, id int, version int) (*ReservaResponse, error) {
 	reserva, err := s.repo.GetByID(ctx, id)
@@ -188,6 +206,35 @@ func (s *ReservaAppService) CancelarReserva(ctx context.Context, id int, version
 	}
 
 	if err := reserva.Cancelar(estado.ID); err != nil {
+		return nil, err
+	}
+
+	if err := s.repo.Update(ctx, reserva); err != nil {
+		return nil, err
+	}
+
+	return toResponse(reserva), nil
+}
+
+// CompletarReserva completa una reserva existente con optimistic locking.
+func (s *ReservaAppService) CompletarReserva(ctx context.Context, id int, version int) (*ReservaResponse, error) {
+	reserva, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	// Verificar version para optimistic locking.
+	if reserva.Version != version {
+		return nil, model.ErrVersionConflict
+	}
+
+	// Obtener ID del estado completada.
+	estado, err := s.estadoRepo.GetByNombre(ctx, model.EstadoCompletada)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := reserva.Completar(estado.ID); err != nil {
 		return nil, err
 	}
 
@@ -232,6 +279,28 @@ func (s *ReservaAppService) ReprogramarReserva(
 	// Check solapamiento excluyendo la propia reserva.
 	excludeID := reserva.ID
 	if err := s.domainSvc.ValidarDisponibilidad(ctx, reserva.IDHabitacion, reserva.FechaInicio, reserva.FechaFin, &excludeID); err != nil {
+		return nil, err
+	}
+
+	if err := s.repo.Update(ctx, reserva); err != nil {
+		return nil, err
+	}
+
+	return toResponse(reserva), nil
+}
+
+// AgregarCargoExtra adiciona cargos de room service u otros gastos
+func (s *ReservaAppService) AgregarCargoExtra(ctx context.Context, id int, monto float64, version int) (*ReservaResponse, error) {
+	reserva, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if reserva.Version != version {
+		return nil, model.ErrVersionConflict
+	}
+
+	if err := reserva.AgregarCargoExtra(monto); err != nil {
 		return nil, err
 	}
 

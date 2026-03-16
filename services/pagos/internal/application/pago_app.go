@@ -123,6 +123,20 @@ func (a *PagoApp) GetPago(ctx context.Context, id int) (*PagoResponse, error) {
 	return toPagoResponse(pago), nil
 }
 
+// ListPagos obtiene todos los pagos.
+func (a *PagoApp) ListPagos(ctx context.Context) ([]*PagoResponse, error) {
+	pagos, err := a.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]*PagoResponse, len(pagos))
+	for i, p := range pagos {
+		result[i] = toPagoResponse(p)
+	}
+	return result, nil
+}
+
 func toPagoResponse(p *model.Pago) *PagoResponse {
 	return &PagoResponse{
 		ID:         p.ID,

@@ -30,9 +30,9 @@ func NewRouter(handler *Handler, jwtSecret string) *chi.Mux {
 			r.Get("/tipos-habitacion", handler.ListTiposHabitacion)
 		})
 
-		// PATCH: solo admin
+		// PATCH: admin y recepcion
 		r.Group(func(r chi.Router) {
-			r.Use(middleware.RequireRole("admin"))
+			r.Use(middleware.RequireRole("admin", "recepcion"))
 			r.Use(middleware.RateLimit(30, 1*time.Minute))
 
 			r.Patch("/habitaciones/{id}", handler.UpdateHabitacion)
