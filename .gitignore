@@ -24,7 +24,7 @@ cover.out
 .DS_Store
 
 # Frontend (repo separado)
-Aca-Final-BD-main/
+# Aca-Final-BD-main/
 
 # Docker volumes
 mysql_data/
