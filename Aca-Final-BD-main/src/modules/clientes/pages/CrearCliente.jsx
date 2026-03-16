@@ -31,7 +31,7 @@ export function CrearCliente() {
       });
       setSuccess("Cliente creado correctamente.");
       setTimeout(() => {
-        navigate(`/clientes/${creado.id}`);
+        navigate(`/clientes`);
       }, 800);
     } catch (err) {
       setError(err.message);
